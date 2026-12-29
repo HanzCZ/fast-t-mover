@@ -44,3 +44,10 @@ Hodnoty v tabulce jsou spočítané ze vzorce mimo appku. V appce zkontroluj:
 - Měsíce před zářím 2026 se počítají do 128 h.
 - Potvrzovací dialog před vytvořením faktury ukazuje sníženou částku. Pro
   zkoušku ho zruš: potvrzení vytvoří skutečnou fakturu ve Fakturoidu.
+
+## Release
+
+1. Zvyš verzi v `Info.plist` a slouč pull request do `main`.
+2. Pushni tag `vX.Y.Z` na `main`. Workflow `release.yml` appku sestaví a založí
+   koncept releasu s `HPA-vX.Y.Z.zip`.
+3. Doplň popis změn a koncept zveřejni. Od té chvíle ho nabídne updater v appce.
