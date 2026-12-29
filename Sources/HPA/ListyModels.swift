@@ -115,18 +115,27 @@ enum ListyTarget {
     }
 }
 
-// Fee reduction for hours missing from the DL. The hourly rate is the base
-// monthly amount divided by the default monthly hours (92720 / 129).
+// Fee reduction for hours missing from the DL. Since September 2026 the monthly
+// target includes one bonus hour, which counts neither as missing nor in the
+// hourly rate: 129 h target → 128 h, 92720 / 128 per hour. Earlier months had
+// no bonus hour, so their 128 h apply as they are.
 enum FeeCut {
-    static func missingHours(for month: MonthEntry, targetHours: Double) -> Double {
+    static let bonusHours: Double = 1
+
+    static func baseHours(for month: MonthEntry, targetHours: Double) -> Double {
         let target = ListyTarget.hours(for: month, current: targetHours)
-        let missing = max(0, target - month.dl.totalHours)
+        return month.ym < ListyTarget.currentFromYM ? target : target - bonusHours
+    }
+
+    static func missingHours(for month: MonthEntry, targetHours: Double) -> Double {
+        let missing = max(0, baseHours(for: month, targetHours: targetHours) - month.dl.totalHours)
         return (missing * 100).rounded() / 100
     }
 
     // CZK to take off, rounded to whole crowns.
-    static func amount(missing: Double, baseAmount: Double, targetHours: Double) -> Double {
-        guard targetHours > 0 else { return 0 }
-        return (missing * baseAmount / targetHours).rounded()
+    static func amount(for month: MonthEntry, baseAmount: Double, targetHours: Double) -> Double {
+        let base = baseHours(for: month, targetHours: targetHours)
+        guard base > 0 else { return 0 }
+        return (missingHours(for: month, targetHours: targetHours) * baseAmount / base).rounded()
     }
 }
