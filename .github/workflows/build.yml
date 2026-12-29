@@ -11,6 +11,7 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - run: swift test
       - run: ./build_app.sh
       - name: Verify and zip
         run: |

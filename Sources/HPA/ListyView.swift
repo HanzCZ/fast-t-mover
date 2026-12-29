@@ -225,7 +225,7 @@ struct MonthEditorView: View {
     @ViewBuilder
     private var feeCutRow: some View {
         let missing = FeeCut.missingHours(for: month, targetHours: targetHours)
-        if kind == .dl, store.isEnabled(.dl, for: month), missing > 0 {
+        if kind == .dl, store.isEnabled(.dl, for: month), !month.dl.rows.isEmpty, missing > 0 {
             let cut = FeeCut.amount(missing: missing, baseAmount: baseAmount, targetHours: targetHours)
             HStack {
                 if month.feeCut == true {

@@ -22,19 +22,22 @@ struct FakturoidView: View {
     // Total that actually gets sent to Fakturoid / shown in the confirm dialog.
     private var totalAmount: Double { amount - feeCut + pausal + bonus }
 
-    // Listy month for the selected period, if its fee reduction is switched on.
-    private var cutMonth: MonthEntry? {
-        store.data.months.first { $0.year == year && $0.month == month && $0.feeCut == true }
+    // Listy month for the selected period, once its DL is filled in.
+    private var dlMonth: MonthEntry? {
+        store.data.months.first { $0.year == year && $0.month == month && !$0.dl.rows.isEmpty }
     }
 
     private var missingHours: Double {
-        cutMonth.map { FeeCut.missingHours(for: $0, targetHours: targetHours) } ?? 0
+        dlMonth.map { FeeCut.missingHours(for: $0, targetHours: targetHours) } ?? 0
     }
 
-    // CZK taken off for hours missing from the DL (switched on in the DL form).
-    private var feeCut: Double {
+    // CZK the missing hours are worth, whether or not the reduction is on.
+    private var possibleCut: Double {
         FeeCut.amount(missing: missingHours, baseAmount: amount, targetHours: targetHours)
     }
+
+    // CZK actually taken off (switched on here or in the DL form).
+    private var feeCut: Double { dlMonth?.feeCut == true ? possibleCut : 0 }
 
     init() {
         // Default to the previous month (the period you'd normally invoice).
@@ -95,13 +98,20 @@ struct FakturoidView: View {
                     .multilineTextAlignment(.trailing)
                 Text("CZK").foregroundStyle(.secondary)
             }
-            if feeCut != 0, let m = cutMonth {
+            if missingHours > 0, let m = dlMonth {
                 HStack {
                     Text("Krácení").frame(width: 90, alignment: .leading)
-                    Text("−\(formatHours(feeCut))").foregroundStyle(.red)
-                    Text("CZK (v DL chybí \(formatHours(missingHours)) h)").foregroundStyle(.secondary)
-                    Button("Zrušit krácení") { store.setFeeCut(false, forMonth: m.id) }
-                        .buttonStyle(.borderless).controlSize(.small)
+                    if m.feeCut == true {
+                        Text("−\(formatHours(feeCut))").foregroundStyle(.red)
+                        Text("CZK (v DL chybí \(formatHours(missingHours)) h)").foregroundStyle(.secondary)
+                        Button("Zrušit krácení") { store.setFeeCut(false, forMonth: m.id) }
+                            .buttonStyle(.borderless).controlSize(.small)
+                    } else {
+                        Button("Pokrátit podle DL o \(formatHours(missingHours)) h (−\(formatHours(possibleCut)) Kč)") {
+                            store.setFeeCut(true, forMonth: m.id)
+                        }
+                        .buttonStyle(.bordered).controlSize(.small)
+                    }
                 }
             }
             HStack {
@@ -179,6 +189,16 @@ struct FakturoidView: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
+    @ViewBuilder
+    private func checkLabel(_ result: InvoiceCheck.Result) -> some View {
+        switch result {
+        case .ok(let text):
+            Label(text, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .mismatch(let text):
+            Label(text, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+    }
+
     private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(bonus != 0 ? "Text položek" : "Text položky")
@@ -199,6 +219,8 @@ struct FakturoidView: View {
                         .font(.callout)
                     }
                 }
+                checkLabel(InvoiceCheck.compare(inv, month: dlMonth, baseAmount: amount,
+                                                targetHours: targetHours))
             }
 
             if !log.isEmpty {
@@ -248,8 +270,8 @@ struct FakturoidView: View {
         busy = true; defer { busy = false }
         log.append("• Připravuji e-mail (faktura + DL) pro \(periodLabel)…")
         do {
-            try await InvoiceMail.composeFakturaAndDL(year: year, month: month)
-            log.append("✓ Otevřen draft v Mailu.")
+            let opened = try await InvoiceMail.composeFakturaAndDL(year: year, month: month)
+            log.append(opened ? "✓ Otevřen draft v Mailu." : "Zrušeno.")
         } catch {
             log.append("✗ \(error.localizedDescription)")
             InvoiceMail.alert(error)
@@ -271,11 +293,13 @@ struct FakturoidView: View {
             }
             log.append("• Pro \(periodLabel) faktura neexistuje.")
             let adjustmentNote = hasAdjustments ? " (\(breakdown))" : ""
+            let cutWarning = missingHours > 0 && feeCut == 0
+                ? "\n\nPozor: v DL chybí \(formatHours(missingHours)) h a částka není pokrácená." : ""
             let ok = confirmCreate(
                 title: "Vytvořit fakturu?",
                 text: "Pro \(periodLabel) vytvořit fakturu pro \(FakturoidConfig.clientName) "
                     + "na \(formatHours(totalAmount)) CZK\(adjustmentNote) "
-                    + "(vystaveno \(FakturoidClient.lastDay(year: year, month: month)))?")
+                    + "(vystaveno \(FakturoidClient.lastDay(year: year, month: month)))?\(cutWarning)")
             guard ok else { log.append("Zrušeno."); return }
             let created = try await FakturoidClient.createInvoice(year: year, month: month, amount: amount - feeCut + pausal, pausal: pausal, bonus: bonus)
             invoice = created
