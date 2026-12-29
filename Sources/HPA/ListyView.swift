@@ -88,6 +88,7 @@ struct MonthEditorView: View {
     @State private var kind: DocKind = .ol
     @State private var mailing = false
     @AppStorage("listyTargetHours") private var targetHours: Double = 129
+    @AppStorage("fakturoidAmount") private var baseAmount: Double = FakturoidConfig.defaultAmount
 
     private var month: MonthEntry { store.month(monthID) ?? MonthEntry(year: 0, month: 0) }
 
@@ -128,6 +129,7 @@ struct MonthEditorView: View {
             Divider()
             editor
             Divider()
+            feeCutRow
             footer
         }
         .onAppear { kind = store.defaultKind(for: month) }
@@ -216,6 +218,31 @@ struct MonthEditorView: View {
                 Text("DL pro aktuální měsíc je zamčený.").foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    // Shown on the DL only while it has fewer hours than the monthly target.
+    @ViewBuilder
+    private var feeCutRow: some View {
+        let missing = FeeCut.missingHours(for: month, targetHours: targetHours)
+        if kind == .dl, store.isEnabled(.dl, for: month), missing > 0 {
+            let cut = FeeCut.amount(missing: missing, baseAmount: baseAmount, targetHours: targetHours)
+            HStack {
+                if month.feeCut == true {
+                    Label("Odměna pokrácena o \(formatHours(missing)) h (−\(formatHours(cut)) Kč)",
+                          systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    Button("Zrušit krácení") { store.setFeeCut(false, forMonth: monthID) }
+                        .buttonStyle(.borderless)
+                } else {
+                    Button { store.setFeeCut(true, forMonth: monthID) } label: {
+                        Label("Pokrátit odměnu o \(formatHours(missing)) h (−\(formatHours(cut)) Kč)",
+                              systemImage: "minus.circle")
+                    }
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 16).padding(.top, 12)
         }
     }
 

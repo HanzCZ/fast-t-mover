@@ -79,6 +79,11 @@ final class ListyStore: ObservableObject {
         else { data.months[i].dl.rows = rows }
     }
 
+    func setFeeCut(_ on: Bool, forMonth id: UUID) {
+        guard let i = index(of: id) else { return }
+        data.months[i].feeCut = on
+    }
+
     func month(_ id: UUID) -> MonthEntry? {
         index(of: id).map { data.months[$0] }
     }

@@ -1,0 +1,30 @@
+name: Release
+
+# Pushing a tag vX.Y.Z builds the app and prepares a draft release with the
+# HPA-vX.Y.Z.zip that the in-app updater downloads. Publish the draft by hand.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches Info.plist
+        run: |
+          v="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME, Info.plist $v"; exit 1; }
+      - run: ./build_app.sh
+      - name: Verify, zip and create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          codesign --verify --deep --strict dist/HPA.app
+          zip="dist/HPA-$GITHUB_REF_NAME.zip"
+          ditto -c -k --keepParent dist/HPA.app "$zip"
+          gh release create "$GITHUB_REF_NAME" "$zip" --draft --verify-tag \
+            --title "HPA $GITHUB_REF_NAME" --notes ""

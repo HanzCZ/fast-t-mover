@@ -52,6 +52,9 @@ struct MonthEntry: Codable, Identifiable, Hashable {
     var month: Int            // 1...12
     var ol: MonthDoc = MonthDoc()
     var dl: MonthDoc = MonthDoc()
+    // Reduce this month's invoice by the hours missing from the DL. Optional so
+    // that listy.json files written before this field existed still decode.
+    var feeCut: Bool? = nil
 
     var ym: Int { year * 100 + month }
 
@@ -109,5 +112,21 @@ enum ListyTarget {
 
     static func hours(for month: MonthEntry, current: Double) -> Double {
         month.ym < currentFromYM ? legacyHours : current
+    }
+}
+
+// Fee reduction for hours missing from the DL. The hourly rate is the base
+// monthly amount divided by the default monthly hours (92720 / 129).
+enum FeeCut {
+    static func missingHours(for month: MonthEntry, targetHours: Double) -> Double {
+        let target = ListyTarget.hours(for: month, current: targetHours)
+        let missing = max(0, target - month.dl.totalHours)
+        return (missing * 100).rounded() / 100
+    }
+
+    // CZK to take off, rounded to whole crowns.
+    static func amount(missing: Double, baseAmount: Double, targetHours: Double) -> Double {
+        guard targetHours > 0 else { return 0 }
+        return (missing * baseAmount / targetHours).rounded()
     }
 }

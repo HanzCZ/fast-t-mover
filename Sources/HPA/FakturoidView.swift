@@ -2,6 +2,8 @@ import SwiftUI
 import AppKit
 
 struct FakturoidView: View {
+    @ObservedObject private var store = ListyStore.shared
+    @AppStorage("listyTargetHours") private var targetHours: Double = 129
     @AppStorage("fakturoidAmount") private var amount: Double = FakturoidConfig.defaultAmount
     // Optional flat fee added on top of `amount` (not a separate invoice line —
     // gets folded into the single line's unit_price). Persists across runs so
@@ -18,7 +20,21 @@ struct FakturoidView: View {
     @State private var log: [String] = []
 
     // Total that actually gets sent to Fakturoid / shown in the confirm dialog.
-    private var totalAmount: Double { amount + pausal + bonus }
+    private var totalAmount: Double { amount - feeCut + pausal + bonus }
+
+    // Listy month for the selected period, if its fee reduction is switched on.
+    private var cutMonth: MonthEntry? {
+        store.data.months.first { $0.year == year && $0.month == month && $0.feeCut == true }
+    }
+
+    private var missingHours: Double {
+        cutMonth.map { FeeCut.missingHours(for: $0, targetHours: targetHours) } ?? 0
+    }
+
+    // CZK taken off for hours missing from the DL (switched on in the DL form).
+    private var feeCut: Double {
+        FeeCut.amount(missing: missingHours, baseAmount: amount, targetHours: targetHours)
+    }
 
     init() {
         // Default to the previous month (the period you'd normally invoice).
@@ -79,6 +95,15 @@ struct FakturoidView: View {
                     .multilineTextAlignment(.trailing)
                 Text("CZK").foregroundStyle(.secondary)
             }
+            if feeCut != 0, let m = cutMonth {
+                HStack {
+                    Text("Krácení").frame(width: 90, alignment: .leading)
+                    Text("−\(formatHours(feeCut))").foregroundStyle(.red)
+                    Text("CZK (v DL chybí \(formatHours(missingHours)) h)").foregroundStyle(.secondary)
+                    Button("Zrušit krácení") { store.setFeeCut(false, forMonth: m.id) }
+                        .buttonStyle(.borderless).controlSize(.small)
+                }
+            }
             HStack {
                 Text("Paušál").frame(width: 90, alignment: .leading)
                 TextField("0", value: $pausal, format: .number)
@@ -113,7 +138,7 @@ struct FakturoidView: View {
                 Text("Celkem").frame(width: 90, alignment: .leading)
                 Text(formatHours(totalAmount)).bold()
                 Text("CZK").foregroundStyle(.secondary)
-                if pausal != 0 || bonus != 0 {
+                if hasAdjustments {
                     Text("(\(breakdown))")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -133,10 +158,13 @@ struct FakturoidView: View {
         .padding(16)
     }
 
-    // "92720 + paušál 2670 + vícepráce 30000" — shown next to the total and in the
-    // confirm dialog whenever anything is added on top of the base amount.
+    private var hasAdjustments: Bool { feeCut != 0 || pausal != 0 || bonus != 0 }
+
+    // "92720 − krácení 6469 + paušál 2670 + vícepráce 30000" — shown next to the
+    // total and in the confirm dialog whenever the base amount is adjusted.
     private var breakdown: String {
-        var parts = [formatHours(amount)]
+        let base = formatHours(amount)
+        var parts = [feeCut != 0 ? "\(base) − krácení \(formatHours(feeCut))" : base]
         if pausal != 0 { parts.append("paušál \(formatHours(pausal))") }
         if bonus != 0 { parts.append("vícepráce \(formatHours(bonus))") }
         return parts.joined(separator: " + ")
@@ -236,17 +264,20 @@ struct FakturoidView: View {
             if let found = try await FakturoidClient.findInvoice(year: year, month: month) {
                 invoice = found
                 log.append("✓ Nalezena \(found.number) (\(found.status)) — nevytvářím novou.")
+                if feeCut != 0 {
+                    log.append("! Krácení se do existující faktury nepropíše — uprav ji ve Fakturoidu.")
+                }
                 return
             }
             log.append("• Pro \(periodLabel) faktura neexistuje.")
-            let pausalNote = pausal != 0 || bonus != 0 ? " (\(breakdown))" : ""
+            let adjustmentNote = hasAdjustments ? " (\(breakdown))" : ""
             let ok = confirmCreate(
                 title: "Vytvořit fakturu?",
                 text: "Pro \(periodLabel) vytvořit fakturu pro \(FakturoidConfig.clientName) "
-                    + "na \(formatHours(totalAmount)) CZK\(pausalNote) "
+                    + "na \(formatHours(totalAmount)) CZK\(adjustmentNote) "
                     + "(vystaveno \(FakturoidClient.lastDay(year: year, month: month)))?")
             guard ok else { log.append("Zrušeno."); return }
-            let created = try await FakturoidClient.createInvoice(year: year, month: month, amount: amount + pausal, pausal: pausal, bonus: bonus)
+            let created = try await FakturoidClient.createInvoice(year: year, month: month, amount: amount - feeCut + pausal, pausal: pausal, bonus: bonus)
             invoice = created
             log.append("✓ Vytvořena \(created.number) (\(created.status)).")
             NotificationManager.shared.post(title: "HPA — Fakturoid",
