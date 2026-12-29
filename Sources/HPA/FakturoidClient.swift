@@ -65,8 +65,8 @@ enum FakturoidClient {
             let main = lines.first { ($0["name"] as? String ?? "").contains("služby za období") } ?? lines.first
             mainLineName = main?["name"] as? String ?? ""
             // Fakturoid sends decimals as strings.
-            func number(_ v: Any?) -> Double? { (v as? Double) ?? (v as? String).flatMap(Double.init) }
-            mainLineTotal = number(main?["unit_price"]).map { $0 * (number(main?["quantity"]) ?? 1) }
+            func decimal(_ v: Any?) -> Double? { (v as? Double) ?? (v as? String).flatMap(Double.init) }
+            mainLineTotal = decimal(main?["unit_price"]).map { $0 * (decimal(main?["quantity"]) ?? 1) }
         }
     }
 
