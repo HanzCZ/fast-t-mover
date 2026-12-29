@@ -17,7 +17,7 @@ Najde jen chyby zápisu. Typy, SwiftUI ani chování nekontroluje.
 faktuře a načtení starších uložených měsíců.
 
 Workflow `.github/workflows/build.yml` pro každý pull request spustí
-testy a `build_app.sh` na macOS (arm64), ověří podpis a uloží `HPA.zip` jako artefakt.
+testy a `build_app.sh` na macOS (stroj s Intelem, appka pro arm64), ověří podpis a uloží `HPA.zip` jako artefakt.
 Lokálně na Macu totéž udělá `./build_app.sh`, případně `./install_app.sh`,
 který appku i nainstaluje.
 

@@ -11,7 +11,10 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-15
+    # Intel: the arm64 machines are often unavailable for hours.
+    runs-on: macos-15-intel
+    env:
+      HPA_ARCH: arm64
     steps:
       - uses: actions/checkout@v4
       - run: swift test
@@ -23,6 +26,7 @@ jobs:
           tag="v$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)"
           if gh release view "$tag" >/dev/null 2>&1; then echo "$tag already exists"; exit 1; fi
           codesign --verify --deep --strict dist/HPA.app
+          lipo dist/HPA.app/Contents/MacOS/HPA -verify_arch arm64
           zip="dist/HPA-$tag.zip"
           ditto -c -k --keepParent dist/HPA.app "$zip"
           gh release create "$tag" "$zip" --draft --target "$GITHUB_SHA" \
