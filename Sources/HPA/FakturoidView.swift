@@ -28,7 +28,7 @@ struct FakturoidView: View {
     }
 
     private var missingHours: Double {
-        cutMonth.map { FeeCut.missingHours(for: $0, targetHours: targetHours) } ?? 0
+        cutMonth.map { FeeCut.missingHours(for: $0) } ?? 0
     }
 
     // CZK taken off for hours missing from the DL (switched on in the DL form).
@@ -160,7 +160,7 @@ struct FakturoidView: View {
 
     private var hasAdjustments: Bool { feeCut != 0 || pausal != 0 || bonus != 0 }
 
-    // "92720 − krácení 5795 + paušál 2670 + vícepráce 30000" — shown next to the
+    // "92720 − krácení 5750 + paušál 2670 + vícepráce 30000" — shown next to the
     // total and in the confirm dialog whenever the base amount is adjusted.
     private var breakdown: String {
         let base = formatHours(amount)

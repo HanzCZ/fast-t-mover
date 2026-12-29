@@ -221,10 +221,10 @@ struct MonthEditorView: View {
         }
     }
 
-    // Shown on the DL only while hours are missing (the bonus hour doesn't count).
+    // Shown on the DL only while it has fewer than FeeCut.requiredHours.
     @ViewBuilder
     private var feeCutRow: some View {
-        let missing = FeeCut.missingHours(for: month, targetHours: targetHours)
+        let missing = FeeCut.missingHours(for: month)
         if kind == .dl, store.isEnabled(.dl, for: month), missing > 0 {
             let cut = FeeCut.amount(for: month, baseAmount: baseAmount, targetHours: targetHours)
             HStack {
