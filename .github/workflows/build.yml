@@ -1,0 +1,25 @@
+name: Build
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build_app.sh
+      - name: Verify and zip
+        run: |
+          codesign --verify --deep --strict dist/HPA.app
+          file dist/HPA.app/Contents/MacOS/HPA
+          ditto -c -k --keepParent dist/HPA.app dist/HPA.zip
+          shasum -a 256 dist/HPA.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HPA
+          path: dist/HPA.zip
+          if-no-files-found: error
