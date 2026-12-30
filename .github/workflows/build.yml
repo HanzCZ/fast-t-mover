@@ -8,13 +8,18 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Intel: the arm64 machines are often unavailable for hours.
+    runs-on: macos-15-intel
+    env:
+      HPA_ARCH: arm64
     steps:
       - uses: actions/checkout@v4
+      - run: swift test
       - run: ./build_app.sh
       - name: Verify and zip
         run: |
           codesign --verify --deep --strict dist/HPA.app
+          lipo dist/HPA.app/Contents/MacOS/HPA -verify_arch arm64
           file dist/HPA.app/Contents/MacOS/HPA
           ditto -c -k --keepParent dist/HPA.app dist/HPA.zip
           shasum -a 256 dist/HPA.zip

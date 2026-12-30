@@ -27,6 +27,9 @@ enum FakturoidConfig {
         return base + pausalSuffix(pausal)
     }
 
+    // Amounts pausalSuffix gives a name of their own.
+    static let knownPausals: [Double] = [2670, 530]
+
     // Suffix appended to the invoice line text when a flat fee (paušál) is
     // folded into the single line item — so the human reading the invoice
     // sees what the bump is for. Matches the prefill values from FakturoidView.
@@ -48,6 +51,9 @@ enum FakturoidClient {
         let number: String
         let status: String
         let htmlURL: String   // admin URL in the Fakturoid app
+        // The monthly service line (extra lines such as vícepráce are ignored).
+        let mainLineName: String
+        let mainLineTotal: Double?
 
         init(_ d: [String: Any]) {
             id = d["id"] as? Int ?? 0
@@ -55,6 +61,12 @@ enum FakturoidClient {
             status = d["status"] as? String ?? ""
             htmlURL = d["html_url"] as? String
                 ?? "https://app.fakturoid.cz/\(FakturoidConfig.slug)/invoices/\(d["id"] as? Int ?? 0)"
+            let lines = d["lines"] as? [[String: Any]] ?? []
+            let main = lines.first { ($0["name"] as? String ?? "").contains("služby za období") } ?? lines.first
+            mainLineName = main?["name"] as? String ?? ""
+            // Fakturoid sends decimals as strings.
+            func decimal(_ v: Any?) -> Double? { (v as? Double) ?? (v as? String).flatMap(Double.init) }
+            mainLineTotal = decimal(main?["unit_price"]).map { $0 * (decimal(main?["quantity"]) ?? 1) }
         }
     }
 

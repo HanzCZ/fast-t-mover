@@ -8,12 +8,14 @@ cd "$(dirname "$0")"
 APP_NAME="HPA"
 BUNDLE_ID="com.hanak.hpa"
 DIST_DIR="dist"
+# Target CPU; CI builds arm64 on Intel machines.
+ARCH="${HPA_ARCH:-$(uname -m)}"
 APP_DIR="${DIST_DIR}/${APP_NAME}.app"
 
 echo "==> swift build (release)"
-swift build -c release
+swift build -c release --arch "${ARCH}"
 
-BIN_PATH="$(swift build -c release --show-bin-path)/${APP_NAME}"
+BIN_PATH="$(swift build -c release --arch "${ARCH}" --show-bin-path)/${APP_NAME}"
 if [[ ! -x "${BIN_PATH}" ]]; then
     echo "Build did not produce ${BIN_PATH}" >&2
     exit 1

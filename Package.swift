@@ -8,6 +8,11 @@ let package = Package(
         .executableTarget(
             name: "HPA",
             path: "Sources/HPA"
+        ),
+        .testTarget(
+            name: "HPATests",
+            dependencies: ["HPA"],
+            path: "Tests/HPATests"
         )
     ]
 )
