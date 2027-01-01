@@ -21,6 +21,16 @@ enum FakturoidConfig {
     // Name of the optional extra-work invoice line.
     static let bonusLineText = "Vícepráce"
 
+    // "Vícepráce: <what it was>", or just "Vícepráce" without a description.
+    static func bonusLine(_ description: String) -> String {
+        let text = description
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+        return text.isEmpty ? bonusLineText : "\(bonusLineText): \(text)"
+    }
+
     static func lineText(month: Int, year: Int, pausal: Double = 0) -> String {
         let base = "na základě uzavřené Rámcové smlouvy o poskytování služeb ze dne \(contractDate) "
             + "Vám fakturujeme služby za období: \(CzCal.monthName(month)) \(year)"
@@ -184,7 +194,7 @@ enum FakturoidClient {
     }
 
     static func createInvoice(year: Int, month: Int, amount: Double, pausal: Double = 0,
-                              bonus: Double = 0) async throws -> Invoice {
+                              bonus: Double = 0, bonusDescription: String = "") async throws -> Invoice {
         let t = try await token()
         let day = lastDay(year: year, month: month)
         var lines: [[String: Any]] = [[
@@ -196,7 +206,7 @@ enum FakturoidClient {
         // Bonus is billed as its own line, not folded into the main one.
         if bonus != 0 {
             lines.append([
-                "name": FakturoidConfig.bonusLineText,
+                "name": FakturoidConfig.bonusLine(bonusDescription),
                 "quantity": 1,
                 "unit_price": bonus,
                 "vat_rate": 0,

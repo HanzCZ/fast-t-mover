@@ -13,6 +13,8 @@ struct FakturoidView: View {
     // One-off extra work (vícepráce) billed as its own invoice line. Deliberately not persisted
     // (unlike paušál) so it never sneaks onto next month's invoice.
     @State private var bonus: Double = 0
+    // What the extra work was; printed in its invoice line.
+    @State private var bonusDescription = ""
     @State private var year: Int
     @State private var month: Int
     @State private var invoice: FakturoidClient.Invoice?
@@ -129,19 +131,29 @@ struct FakturoidView: View {
                         .buttonStyle(.borderless).controlSize(.small)
                 }
             }
-            HStack {
-                Text("Vícepráce").frame(width: 90, alignment: .leading)
-                TextField("0", value: $bonus, format: .number)
-                    .textFieldStyle(.roundedBorder).frame(width: 100)
-                    .multilineTextAlignment(.trailing)
-                Text("CZK").foregroundStyle(.secondary)
-                Button("\(formatHours(FakturoidConfig.defaultBonus)) Kč") {
-                    bonus = FakturoidConfig.defaultBonus
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Vícepráce").frame(width: 90, alignment: .leading)
+                    TextField("0", value: $bonus, format: .number)
+                        .textFieldStyle(.roundedBorder).frame(width: 100)
+                        .multilineTextAlignment(.trailing)
+                    Text("CZK").foregroundStyle(.secondary)
+                    Button("\(formatHours(FakturoidConfig.defaultBonus)) Kč") {
+                        bonus = FakturoidConfig.defaultBonus
+                    }
+                    .buttonStyle(.bordered).controlSize(.small)
+                    if bonus != 0 {
+                        Button("Vynulovat") { bonus = 0; bonusDescription = "" }
+                            .buttonStyle(.borderless).controlSize(.small)
+                    }
                 }
-                .buttonStyle(.bordered).controlSize(.small)
                 if bonus != 0 {
-                    Button("Vynulovat") { bonus = 0 }
-                        .buttonStyle(.borderless).controlSize(.small)
+                    HStack(alignment: .top) {
+                        Text("Co to bylo").frame(width: 90, alignment: .leading)
+                        TextField("např. migrace dat, školení uživatelů", text: $bonusDescription, axis: .vertical)
+                            .textFieldStyle(.roundedBorder)
+                            .lineLimit(1...4)
+                    }
                 }
             }
             HStack {
@@ -205,7 +217,7 @@ struct FakturoidView: View {
                 .font(.caption).foregroundStyle(.secondary)
             lineBox(FakturoidConfig.lineText(month: month, year: year, pausal: pausal))
             if bonus != 0 {
-                lineBox("\(FakturoidConfig.bonusLineText) — \(formatHours(bonus)) CZK")
+                lineBox("\(FakturoidConfig.bonusLine(bonusDescription)) — \(formatHours(bonus)) CZK")
             }
 
             if let inv = invoice {
@@ -301,7 +313,7 @@ struct FakturoidView: View {
                     + "na \(formatHours(totalAmount)) CZK\(adjustmentNote) "
                     + "(vystaveno \(FakturoidClient.lastDay(year: year, month: month)))?\(cutWarning)")
             guard ok else { log.append("Zrušeno."); return }
-            let created = try await FakturoidClient.createInvoice(year: year, month: month, amount: amount - feeCut + pausal, pausal: pausal, bonus: bonus)
+            let created = try await FakturoidClient.createInvoice(year: year, month: month, amount: amount - feeCut + pausal, pausal: pausal, bonus: bonus, bonusDescription: bonusDescription)
             invoice = created
             log.append("✓ Vytvořena \(created.number) (\(created.status)).")
             NotificationManager.shared.post(title: "HPA — Fakturoid",
