@@ -1,33 +1,31 @@
 name: Release
 
-# Run by hand on main. Builds the version in Info.plist and prepares a draft
-# release with the HPA-vX.Y.Z.zip that the in-app updater downloads.
-# Publishing the draft creates the tag.
+# Run by hand on main. Publishes the zip that the Build workflow made for the
+# same commit as the version in Info.plist; the in-app updater then offers it.
 on:
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   release:
-    # Intel: the arm64 machines are often unavailable for hours.
-    runs-on: macos-15-intel
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
     env:
-      HPA_ARCH: arm64
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - run: swift test
-      - run: ./build_app.sh
-      - name: Verify, zip and create the draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Publish the tested build
         run: |
-          tag="v$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)"
-          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag already exists"; exit 1; fi
-          codesign --verify --deep --strict dist/HPA.app
-          lipo dist/HPA.app/Contents/MacOS/HPA -verify_arch arm64
-          zip="dist/HPA-$tag.zip"
-          ditto -c -k --keepParent dist/HPA.app "$zip"
-          gh release create "$tag" "$zip" --draft --target "$GITHUB_SHA" \
-            --title "HPA $tag" --notes ""
+          version="$(python3 -c "import plistlib; print(plistlib.load(open('Info.plist','rb'))['CFBundleShortVersionString'])")"
+          tag="v$version"
+          run="$(gh run list --workflow build.yml --event push --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          [ -n "$run" ] || { echo "::error::No successful Build for $GITHUB_SHA yet"; exit 1; }
+          gh run download "$run" --name HPA --dir dist
+          mv dist/HPA.zip "dist/HPA-$tag.zip"
+          unzip -p "dist/HPA-$tag.zip" HPA.app/Contents/Info.plist > dist/Info.plist
+          cmp Info.plist dist/Info.plist
+          gh release create "$tag" "dist/HPA-$tag.zip" --target "$GITHUB_SHA" \
+            --title "HPA $tag" --notes-file "docs/releases/$tag.md" --latest

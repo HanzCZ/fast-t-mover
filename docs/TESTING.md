@@ -55,10 +55,16 @@ Výpočet hlídají testy. V appce zkontroluj:
 - „Poslat DL + fakturu“ při neshodě ukáže obě částky a zeptá se, jestli
   pokračovat.
 
+### Popis víceprací (1.4.6)
+
+- Po zadání částky víceprací se objeví pole „Co to bylo“. Náhled položek ukazuje
+  přesně ten text, který bude na faktuře.
+
 ## Release
 
-1. Zvyš verzi v `Info.plist` a slouč pull request do `main`.
-2. Na GitHubu v Actions spusť workflow Release na `main`. Otestuje a sestaví
-   appku a založí koncept releasu s `HPA-vX.Y.Z.zip`.
-3. Doplň popis změn a koncept zveřejni. Tím vznikne tag a updater v appce
-   začne novou verzi nabízet.
+1. Zvyš verzi v `Info.plist`, popis změn napiš do `docs/releases/vX.Y.Z.md` a
+   slouč pull request do `main`.
+2. Počkej, až na `main` projde workflow Build. Když GitHub nemá volný macOS
+   stroj, spusť ho znovu.
+3. V Actions spusť workflow Release na `main`. Vezme zip z kroku 2 a release
+   rovnou zveřejní. Updater v appce pak začne novou verzi nabízet.

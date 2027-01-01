@@ -42,6 +42,13 @@ final class FeeTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(MonthEntry.self, from: Data(json.utf8)).feeCut)
     }
 
+    func testBonusLineDescription() {
+        XCTAssertEqual(FakturoidConfig.bonusLine(""), "Vícepráce")
+        XCTAssertEqual(FakturoidConfig.bonusLine(" \n "), "Vícepráce")
+        XCTAssertEqual(FakturoidConfig.bonusLine("migrace dat"), "Vícepráce: migrace dat")
+        XCTAssertEqual(FakturoidConfig.bonusLine("migrace dat\n školení \n"), "Vícepráce: migrace dat, školení")
+    }
+
     func testInvoiceMatchesDL() {
         XCTAssertTrue(check(invoice("92720.0"), month(2026, 11, dl: 129)))
         XCTAssertTrue(check(invoice("95390.0", pausal: 2670), month(2026, 11, dl: 129)))
